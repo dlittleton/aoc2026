@@ -2,7 +2,6 @@ package main
 
 import "../util"
 import "core:fmt"
-import "core:strings"
 
 waypoints := "roygbvroygbv"
 
