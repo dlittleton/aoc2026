@@ -3,3 +3,6 @@
 # Input files
 *.txt
 
+# Output files
+*.exe
+*.pdb
