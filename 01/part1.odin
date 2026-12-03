@@ -6,7 +6,7 @@ import "core:slice"
 import "../util"
 
 main :: proc() {
-	solver: util.Solver = {part1, nil}
+	solver: util.Solver = {part1, part2}
 	util.run(solver)
 }
 
