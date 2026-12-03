@@ -34,3 +34,11 @@ next_int :: proc(input: ^Input) -> (res: int, ok: bool) {
 
 	return
 }
+
+next_line :: proc(input: ^Input) -> (res: string, ok: bool) {
+	ok = bufio.scanner_scan(&input.scanner)
+	if ok {
+		res = bufio.scanner_text(&input.scanner)
+	}
+	return
+}
