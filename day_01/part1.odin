@@ -5,11 +5,6 @@ import "core:slice"
 
 import "../util"
 
-main :: proc() {
-	solver: util.Solver = {part1, part2}
-	util.run(solver)
-}
-
 part1 :: proc(input: ^util.Input) {
 	counter := make(map[int]int)
 	defer delete(counter)
