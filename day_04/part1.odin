@@ -5,7 +5,7 @@ import "../util"
 import "core:fmt"
 import "core:strings"
 
-colors :: "roygbv"
+colors := "roygbv"
 
 line_to_indexes :: proc(line: string) -> [dynamic]int {
 	indexes: [dynamic]int
