@@ -93,9 +93,14 @@ do_operation :: proc(value: i64, op: Operation) -> (res: i64) {
 
 	switch op.op {
 	case .Append:
-		res = (res * 10) + op.arg1
+		if res < 1000 {
+			res = (res * 10) + op.arg1
+		}
 	case .Multiply:
-		res *= op.arg1
+		temp := res * op.arg1
+		if temp < 10000 {
+			res = temp
+		}
 	case .Divide:
 		res /= op.arg1
 	case .Replace:
@@ -112,9 +117,12 @@ do_operation :: proc(value: i64, op: Operation) -> (res: i64) {
 	case .Octal:
 		s := strconv.write_int(buf[:], res, 8)
 
-		ok: bool
-		res, ok = strconv.parse_i64(s)
+		temp, ok := strconv.parse_i64(s)
 		assert(ok, "Failed to parse octal converted value")
+
+		if temp < 10000 {
+			res = temp
+		}
 	case .Backspace:
 		res /= 10
 	}
