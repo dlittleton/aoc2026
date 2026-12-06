@@ -1,9 +1,16 @@
 package util
 
+import "core:slice"
 Grid :: struct($T: typeid) {
 	values: [dynamic]T,
 	rows:   int,
 	cols:   int,
+}
+
+grid_init :: proc(grid: ^Grid($T), rows, cols: int) {
+	resize(&grid.values, rows * cols)
+	grid.rows = rows
+	grid.cols = cols
 }
 
 grid_add_string_row :: proc(grid: ^Grid($T), row: string, conv_proc: proc(c: rune) -> T) {
@@ -34,6 +41,26 @@ grid_get :: proc(grid: ^Grid($T), r, c: int) -> (res: T, ok: bool) {
 	idx := (r * grid.cols) + c
 	res = grid.values[idx]
 	ok = true
+	return
+}
+
+grid_set :: proc(grid: ^Grid($T), r, c: int, value: T) {
+	idx := (r * grid.cols) + c
+	grid.values[idx] = value
+}
+
+grid_find :: proc(grid: ^Grid($T), value: T) -> (r, c: int) {
+	r = -1
+	c = -1
+
+	idx, ok := slice.linear_search(grid.values[:], value)
+
+	if ok {
+		c = idx % grid.rows
+		r = idx / grid.rows
+	}
+
+
 	return
 }
 

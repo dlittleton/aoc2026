@@ -27,6 +27,7 @@ add_connections :: proc(m: ^ConnectionMap, line: string) {
 		append(&connections.values, con)
 	}
 
+	assert(id != 0, "Found 0 id")
 	m[id] = connections
 }
 
