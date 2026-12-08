@@ -42,37 +42,44 @@ read_ints :: proc(s: string) -> (x, y: int) {
 	return
 }
 
+parse_location :: proc(line: string) -> (id: string, loc: Location) {
+	parts := strings.split(line, " ")
+	defer delete(parts)
+
+	id = strings.clone(parts[0], context.temp_allocator)
+
+	if parts[2] == "at" {
+		x, y := read_ints(parts[3])
+		loc = At {
+			x = x,
+			y = y,
+		}
+	} else if parts[2] == "between" {
+		a := strings.clone(parts[3], context.temp_allocator)
+		b := strings.clone(parts[5], context.temp_allocator)
+		loc = Between {
+			a = a,
+			b = b,
+		}
+	} else {
+		other_id := strings.clone(parts[4], context.temp_allocator)
+		x, y := read_ints(parts[2])
+		loc = From {
+			x  = x,
+			y  = y,
+			id = other_id,
+		}
+	}
+
+	return
+}
+
 parse_directions :: proc(input: ^util.Input) -> Directions {
 	directions := make(Directions)
 
 	for line in util.next_line(input) {
-		parts := strings.split(line, " ")
-		defer delete(parts)
-
-		id := strings.clone(parts[0], context.temp_allocator)
-
-		if parts[2] == "at" {
-			x, y := read_ints(parts[3])
-			directions[id] = At {
-				x = x,
-				y = y,
-			}
-		} else if parts[2] == "between" {
-			a := strings.clone(parts[3], context.temp_allocator)
-			b := strings.clone(parts[5], context.temp_allocator)
-			directions[id] = Between {
-				a = a,
-				b = b,
-			}
-		} else {
-			other_id := strings.clone(parts[4], context.temp_allocator)
-			x, y := read_ints(parts[2])
-			directions[id] = From {
-				x  = x,
-				y  = y,
-				id = other_id,
-			}
-		}
+		id, loc := parse_location(line)
+		directions[id] = loc
 	}
 
 	return directions
