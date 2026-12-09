@@ -1,6 +1,21 @@
 package util
 
 import "core:slice"
+
+Direction :: enum {
+	Top,
+	Right,
+	Bottom,
+	Left,
+}
+
+DirectionVectors := [Direction][2]int {
+	.Top    = {-1, 0},
+	.Right  = {0, 1},
+	.Bottom = {1, 0},
+	.Left   = {0, -1},
+}
+
 Grid :: struct($T: typeid) {
 	values: [dynamic]T,
 	rows:   int,
@@ -41,6 +56,14 @@ grid_get :: proc(grid: ^Grid($T), r, c: int) -> (res: T, ok: bool) {
 	idx := (r * grid.cols) + c
 	res = grid.values[idx]
 	ok = true
+	return
+}
+
+grid_get_neighbors :: proc(grid: ^Grid($T), r, c: int, default: T) -> (res: [Direction]T) {
+	for d in Direction {
+		v := DirectionVectors[d]
+		res[d] = grid_get(grid, r + v.x, c + v.y) or_else default
+	}
 	return
 }
 
