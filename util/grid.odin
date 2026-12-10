@@ -87,6 +87,10 @@ grid_find :: proc(grid: ^Grid($T), value: T) -> (r, c: int) {
 	return
 }
 
+grid_count :: proc(grid: ^Grid($T), value: T) -> int {
+	return slice.count(grid.values[:], value)
+}
+
 grid_destroy :: proc(grid: ^Grid($T)) {
 	delete(grid.values)
 }
