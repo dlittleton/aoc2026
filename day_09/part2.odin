@@ -4,191 +4,261 @@ package main
 import "../util"
 import "core:fmt"
 import "core:log"
+import "core:slice"
 import "core:strings"
 
-Move :: struct {
-	r, c:      int,
-	value:     rune,
-	came_from: util.Direction,
+Trace :: enum {
+	Obstruction = '#',
+	Damage      = '.',
+	Vertical    = '|',
+	Horizontal  = '-',
+	DiagTL      = 'J',
+	DiagTR      = 'L',
+	DiagBL      = '7',
+	DiagBR      = 'F',
 }
 
-get_dir :: proc(came_from: util.Direction, value: rune) -> (res: util.Direction) {
-	if came_from == .Top && value == '|' do res = .Bottom
-	else if came_from == .Top && value == 'J' do res = .Left
-	else if came_from == .Top && value == 'L' do res = .Right
-	else if came_from == .Right && value == '-' do res = .Left
-	else if came_from == .Right && value == 'F' do res = .Bottom
-	else if came_from == .Right && value == 'L' do res = .Top
-	else if came_from == .Bottom && value == '|' do res = .Top
-	else if came_from == .Bottom && value == 'F' do res = .Right
-	else if came_from == .Bottom && value == '7' do res = .Left
-	else if came_from == .Left && value == '-' do res = .Right
-	else if came_from == .Left && value == 'J' do res = .Top
-	else if came_from == .Left && value == '7' do res = .Bottom
-	else {
-		log.errorf("Unexpected combination. Came from %v, Value %v", came_from, value)
-		assert(false, "Failed to get next direction")
+// Grid connections for each trace type
+// Note: Damage is treated as unconnected
+TraceConnections := #sparse[Trace][util.Direction]bool {
+	.Obstruction = {.Top = false, .Right = false, .Bottom = false, .Left = false},
+	.Damage = {.Top = false, .Right = false, .Bottom = false, .Left = false},
+	.Vertical = {.Top = true, .Right = false, .Bottom = true, .Left = false},
+	.Horizontal = {.Top = false, .Right = true, .Bottom = false, .Left = true},
+	.DiagTL = {.Top = true, .Right = false, .Bottom = false, .Left = true},
+	.DiagTR = {.Top = true, .Right = true, .Bottom = false, .Left = false},
+	.DiagBL = {.Top = false, .Right = false, .Bottom = true, .Left = true},
+	.DiagBR = {.Top = false, .Right = true, .Bottom = true, .Left = false},
+}
+
+// Print multiplier for each trace type
+TraceCost := #sparse[Trace]i64 {
+	.Obstruction = 0,
+	.Damage      = 0,
+	.Vertical    = 2,
+	.Horizontal  = 3,
+	.DiagTL      = 13,
+	.DiagTR      = 11,
+	.DiagBL      = 7,
+	.DiagBR      = 5,
+}
+
+Cell :: struct {
+	value: Trace,
+	group: int,
+}
+
+CellBoard :: struct {
+	grid:       util.Grid(Cell),
+	next_group: int,
+}
+
+rune_to_cell :: proc(r: rune) -> Cell {
+	return {Trace(r), 0}
+}
+
+parse_cell_board :: proc(input: ^util.Input) -> (board: CellBoard) {
+	for line in util.next_line(input) {
+		util.grid_add_string_row(&board.grid, line, rune_to_cell)
 	}
+
+	board.next_group = 1
+	init_groups(&board)
 
 	return
 }
 
-invert_dir :: proc(dir: util.Direction) -> util.Direction {
-	switch dir {
-	case .Top:
-		return .Bottom
-	case .Right:
-		return .Left
-	case .Bottom:
-		return .Top
-	case .Left:
-		return .Right
-	}
-
-	assert(false, "Bad dir")
-	return .Top
-}
-
-get_possible_moves :: proc(
-	board: ^Board,
-	came_from: util.Direction,
-	r, c: int,
-) -> (
-	res: [dynamic; 3]rune,
+visit_connected :: proc(
+	board: ^CellBoard,
+	start: [2]int,
+	visit_proc: proc(_: ^Cell, _: ^$T),
+	data: ^T,
 ) {
-	n := util.grid_get_neighbors(board, r, c, '#')
-
-	top := strings.contains_rune("|7F", n[.Top])
-	right := strings.contains_rune("-7J", n[.Right])
-	bottom := strings.contains_rune("|JL", n[.Bottom])
-	left := strings.contains_rune("-FL", n[.Left])
-
-	// '.' hasn't been included yet, so these are required connections
-	// there must be at least one since we got here by a move
-	connections := 0
-	if top do connections += 1
-	if right do connections += 1
-	if bottom do connections += 1
-	if left do connections += 1
-	assert(connections >= 1, "Found 0 connections")
-
-	if connections >= 3 {
-		// not possible to connect to 3 directions, this solution doesn't work
-		return
+	seen := make(map[[2]int]int)
+	to_visit: [dynamic][2]int = {start}
+	defer {
+		delete(to_visit)
+		delete(seen)
 	}
 
-	if connections == 1 {
-		// Only the 1 required connection, now allow '.'
-		top ||= n[.Top] == '.'
-		right ||= n[.Right] == '.'
-		bottom ||= n[.Bottom] == '.'
-		left ||= n[.Left] == '.'
-	}
-
-	switch came_from {
-	case .Top:
-		assert(top, "Came from top but top isn't connected")
-		if right do append(&res, 'L')
-		if bottom do append(&res, '|')
-		if left do append(&res, 'J')
-	case .Right:
-		assert(right, "Came from right but right isn't connected")
-		if top do append(&res, 'L')
-		if bottom do append(&res, 'F')
-		if left do append(&res, '-')
-	case .Bottom:
-		assert(bottom, "Came from bottom but bottom isn't connected")
-		if top do append(&res, '|')
-		if right do append(&res, 'F')
-		if left do append(&res, '7')
-	case .Left:
-		assert(left, "Came from left but left isn't connected")
-		if top do append(&res, 'J')
-		if right do append(&res, '-')
-		if bottom do append(&res, '7')
-	}
-
-	return
-}
-
-fill :: proc(board: ^Board) {
-
-	// Initial state assumes we're at position 0, 0 and enterred from the bottom
-	stack: [dynamic]Move = {{0, 0, 'F', .Bottom}}
-
-	rounds: i64 = 0
-
-	search: for {
-		rounds += 1
-		if rounds % 10000000 == 0 {
-			log.infof("Round %v. Current stack length: %v", rounds, len(stack))
-		}
-
-		// Apply move
-		state := pop(&stack)
-		//log.info("Applying: ", state)
-		util.grid_set(board, state.r, state.c, state.value)
-
-		if state.value == '.' {
-			// Setting back to '.' means we've run out of options at this position,
-			// pop back to previous state
+	for len(to_visit) > 0 {
+		current := pop(&to_visit)
+		if current in seen {
 			continue
 		}
 
-		// Follow until reaching a '.'
-		r := state.r
-		c := state.c
-		came_from := state.came_from
-		value, _ := util.grid_get(board, r, c)
-		for value != '.' {
-			d := get_dir(came_from, value)
-			vec := util.DirectionVectors[d]
-			r += vec.x
-			c += vec.y
+		seen[current] = 1
 
-			if r == 0 && c == 0 {
-				check, _ := util.grid_find(board, '.')
-				if check == -1 {
-					return
-				} else {
-					log.info("Reached start, but board is not filled")
-					continue search
-				}
-			}
+		cell := util.grid_get_ref(&board.grid, current)
+		visit_proc(cell, data)
 
-			value, _ = util.grid_get(board, r, c)
-			came_from = invert_dir(d)
-		}
-
-		moves := get_possible_moves(board, came_from, r, c)
-
-		if len(moves) > 0 {
-			// First push the undo
-			append(&stack, {r, c, '.', came_from})
-
-			for m in moves {
-				append(&stack, {r, c, m, came_from})
+		for dir in util.Direction {
+			if TraceConnections[cell.value][dir] {
+				append(&to_visit, current + util.DirectionVectors[dir])
 			}
 		}
-
 	}
 }
 
-part2 :: proc(input: ^util.Input) {
-	board := parse_board(input)
-	defer util.grid_destroy(&board)
+find_min_group :: proc(cell: ^Cell, group: ^int) {
+	if cell.group < group^ && cell.group != 0 {
+		group^ = cell.group
+	}
+}
 
-	guess_traces(&board)
-	fill(&board)
+set_group :: proc(cell: ^Cell, group: ^int) {
+	cell.group = group^
+}
 
-	for r in 0 ..< board.rows {
-		for c in 0 ..< board.cols {
-			value, _ := util.grid_get(&board, r, c)
-			fmt.print(value)
+init_groups :: proc(board: ^CellBoard) {
+	for r in 0 ..< board.grid.rows {
+		for c in 0 ..< board.grid.cols {
+			cur, _ := util.grid_get(&board.grid, r, c)
+
+			if cur.group == 0 && cur.value != .Obstruction && cur.value != .Damage {
+				log.info("Assigning: ", r, c)
+				visit_connected(board, {r, c}, set_group, &board.next_group)
+				board.next_group += 1
+			}
 		}
-		fmt.println()
+	}
+}
+
+destroy_cell_board :: proc(board: ^CellBoard) {
+	util.grid_destroy(&board.grid)
+}
+
+get_trace :: proc(con: [util.Direction]bool) -> (trace: Trace, ok: bool) {
+	count := 0
+	for c in con {
+		if c {
+			count += 1
+		}
 	}
 
-	cost := score_board(&board)
-	fmt.println(cost)
+	if count != 2 {
+		ok = false
+		return
+	}
+
+	switch {
+	case con[.Top] && con[.Right]:
+		trace = .DiagTR
+	case con[.Top] && con[.Bottom]:
+		trace = .Vertical
+	case con[.Top] && con[.Left]:
+		trace = .DiagTL
+
+	case con[.Right] && con[.Bottom]:
+		trace = .DiagBR
+	case con[.Right] && con[.Left]:
+		trace = .Horizontal
+
+	case con[.Bottom] && con[.Left]:
+		trace = .DiagBL
+	case:
+		assert(false, "Unexpected direction combination")
+	}
+
+	ok = true
+	return
+}
+
+try_fill :: proc(board: ^CellBoard, r, c: int, check_groups: bool) -> bool {
+	current := util.grid_get_ref(&board.grid, {r, c})
+	if current.value != .Damage {
+		return false
+	}
+
+	n := util.grid_get_neighbors(&board.grid, r, c, {.Obstruction, 0})
+
+	// A connection is required if the other node connects back to this one.
+	required: [util.Direction]bool
+	for dir in util.Direction {
+		inverse := util.invert_dir(dir)
+		required[dir] = TraceConnections[n[dir].value][inverse]
+	}
+
+	t, found := get_trace(required)
+
+	if !found {
+		// A connection might be possible if the other node is damaged and
+		// the nodes are not in the same group
+		maybe: [util.Direction]bool
+		for dir in util.Direction {
+			maybe[dir] = n[dir].value == .Damage
+			if check_groups {
+				maybe[dir] &&= current.group == 0 || current.group != n[dir].group
+			}
+			maybe[dir] ||= required[dir]
+		}
+
+		t, found = get_trace(maybe)
+	}
+
+	if !found {
+		return false
+	}
+
+	log.info("Found a candidate: ", t)
+	current.value = t
+
+
+	if current.group == 0 {
+		// Not yet in a group, assign new group
+		visit_connected(board, {r, c}, set_group, &board.next_group)
+		board.next_group += 1
+	} else {
+		// Expanding groups. First find the lower value
+		low: int = current.group
+		visit_connected(board, {r, c}, find_min_group, &low)
+		visit_connected(board, {r, c}, set_group, &low)
+	}
+
+
+	return true
+
+}
+
+fill :: proc(board: ^CellBoard, check_groups: bool = true) {
+	changes := -1
+	for changes != 0 {
+		changes = 0
+
+		for r in 0 ..< board.grid.rows {
+			for c in 0 ..< board.grid.cols {
+				if try_fill(board, r, c, check_groups) {
+					changes += 1
+				}
+			}
+		}
+	}
+
+	if check_groups {
+		fill(board, false)
+	}
+
+}
+
+score_cell_board :: proc(board: ^CellBoard) -> i64 {
+	sum: i64 = 0
+
+	for r in 0 ..< board.grid.rows {
+		for c in 0 ..< board.grid.cols {
+			cell, _ := util.grid_get(&board.grid, r, c)
+			factor: i64 = i64(r + 1) + i64(1000 * c)
+			sum += factor * TraceCost[cell.value]
+		}
+	}
+
+	return sum
+}
+
+part2 :: proc(input: ^util.Input) {
+	board := parse_cell_board(input)
+	defer destroy_cell_board(&board)
+
+	fill(&board)
+	score := score_cell_board(&board)
+	fmt.println(score)
 }

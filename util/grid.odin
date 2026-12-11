@@ -22,6 +22,21 @@ Grid :: struct($T: typeid) {
 	cols:   int,
 }
 
+invert_dir :: proc(dir: Direction) -> (out: Direction) {
+	switch dir {
+	case .Top:
+		out = .Bottom
+	case .Right:
+		out = .Left
+	case .Bottom:
+		out = .Top
+	case .Left:
+		out = .Right
+	}
+
+	return
+}
+
 grid_init :: proc(grid: ^Grid($T), rows, cols: int) {
 	resize(&grid.values, rows * cols)
 	grid.rows = rows
@@ -47,7 +62,7 @@ grid_add_string_row :: proc(grid: ^Grid($T), row: string, conv_proc: proc(c: run
 	assert(len(&grid.values) == grid.cols * grid.rows, "Unexpected grid size")
 }
 
-grid_get :: proc(grid: ^Grid($T), r, c: int) -> (res: T, ok: bool) {
+grid_get_direct :: proc(grid: ^Grid($T), r, c: int) -> (res: T, ok: bool) {
 	if r < 0 || r >= grid.rows || c < 0 || c >= grid.cols {
 		ok = false
 		return
@@ -59,6 +74,21 @@ grid_get :: proc(grid: ^Grid($T), r, c: int) -> (res: T, ok: bool) {
 	return
 }
 
+grid_get_coords :: proc(grid: ^Grid($T), coords: [2]int) -> (T, bool) {
+	return grid_get_direct(grid, coords.x, coords.y)
+
+}
+
+grid_get :: proc {
+	grid_get_direct,
+	grid_get_coords,
+}
+
+grid_get_ref :: proc(grid: ^Grid($T), coords: [2]int) -> ^T {
+	idx := (coords.x * grid.cols) + coords.y
+	return &grid.values[idx]
+}
+
 grid_get_neighbors :: proc(grid: ^Grid($T), r, c: int, default: T) -> (res: [Direction]T) {
 	for d in Direction {
 		v := DirectionVectors[d]
@@ -67,9 +97,18 @@ grid_get_neighbors :: proc(grid: ^Grid($T), r, c: int, default: T) -> (res: [Dir
 	return
 }
 
-grid_set :: proc(grid: ^Grid($T), r, c: int, value: T) {
+grid_set_direct :: proc(grid: ^Grid($T), r, c: int, value: T) {
 	idx := (r * grid.cols) + c
 	grid.values[idx] = value
+}
+
+grid_set_coords :: proc(grid: ^Grid($T), coords: [2]int, value: T) {
+	grid_set_direct(grid, coords.x, coords.y, value)
+}
+
+grid_set :: proc {
+	grid_set_direct,
+	grid_set_coords,
 }
 
 grid_find :: proc(grid: ^Grid($T), value: T) -> (r, c: int) {
