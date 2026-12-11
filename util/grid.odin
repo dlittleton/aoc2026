@@ -118,12 +118,24 @@ grid_find :: proc(grid: ^Grid($T), value: T) -> (r, c: int) {
 	idx, ok := slice.linear_search(grid.values[:], value)
 
 	if ok {
-		c = idx % grid.rows
-		r = idx / grid.rows
+		c = idx % grid.cols
+		r = idx / grid.cols
 	}
 
 
 	return
+}
+
+grid_find_all :: proc(grid: ^Grid($T), target: T) -> [][2]int {
+	results: [dynamic][2]int
+
+	for value, idx in grid.values {
+		if value == target {
+			append(&results, {idx / grid.cols, idx % grid.cols})
+		}
+	}
+
+	return results[:]
 }
 
 grid_count :: proc(grid: ^Grid($T), value: T) -> int {
